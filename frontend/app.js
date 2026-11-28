@@ -542,12 +542,15 @@
       .then(function () { polling = false; });
   }
 
-  // 断连时给出可自查的提示：最常见的坑是双击 index.html（file://）打开、或后端没启动
+  // 断连时给出可自查的提示：把失败的地址与页面来源一起报出来，方便一眼定位
   function offlineHint() {
+    var where = location.origin + "/api/robot";
     if (location.protocol === "file:") {
-      return "页面是双击 index.html 打开的（file://），无法请求后端接口。请先运行 python backend/app.py，再通过 http://127.0.0.1:5050 打开页面";
+      return "页面是双击 index.html 打开的（file://），请求 " + where +
+        " 不可能成功。请先运行 python backend/app.py，再通过 http://127.0.0.1:5050 打开页面";
     }
-    return "无法连接后端：请确认已运行 python backend/app.py（默认 5050 端口），并检查访问地址与端口是否和后端一致";
+    return "无法连接 " + where + "：请确认后端已在 5050 端口启动（python backend/app.py），" +
+      "并检查页面地址与后端是否同源；端口被旧容器占用时先 docker compose down";
   }
 
   /* ---------- 交互 ---------- */
