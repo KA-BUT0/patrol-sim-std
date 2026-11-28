@@ -33,6 +33,7 @@
   var prevOut = false;
   var prevOutOrder = [];   // 上一轮已记录的“乱序到访”点位，用于只弹一次提示
   var polling = false;
+  var offlineNotified = false;   // 断连提示只弹一次，恢复连接后重置
 
   /* ---------- 工具 ---------- */
   function api(path, options) {
@@ -502,6 +503,7 @@
     polling = true;
     Promise.all([api("/api/robot"), api("/api/sensor")])
       .then(function (res) {
+        offlineNotified = false;
         setRobot(res[0].data);
         sensor = res[1].data;
         syncIndex();
@@ -531,8 +533,21 @@
       .catch(function () {
         document.getElementById("systext").textContent = "后端连接中断";
         document.getElementById("sysdot").className = "dot moving";
+        // 只在第一次断连时提示一次，避免每秒刷屏
+        if (!offlineNotified) {
+          offlineNotified = true;
+          toast("plan_failed", offlineHint());
+        }
       })
       .then(function () { polling = false; });
+  }
+
+  // 断连时给出可自查的提示：最常见的坑是双击 index.html（file://）打开、或后端没启动
+  function offlineHint() {
+    if (location.protocol === "file:") {
+      return "页面是双击 index.html 打开的（file://），无法请求后端接口。请先运行 python backend/app.py，再通过 http://127.0.0.1:5050 打开页面";
+    }
+    return "无法连接后端：请确认已运行 python backend/app.py（默认 5050 端口），并检查访问地址与端口是否和后端一致";
   }
 
   /* ---------- 交互 ---------- */
@@ -555,7 +570,7 @@
         }
         poll();
       })
-      .catch(function () { toast("plan_failed", "无法连接后端"); });
+      .catch(function () { toast("plan_failed", offlineHint()); });
   }
 
   Array.prototype.forEach.call(document.querySelectorAll(".dpad button"), function (b) {
@@ -590,7 +605,7 @@
         if (!res.data.ok) toast("plan_failed", res.data.msg || "巡检点同步失败");
         poll();
       })
-      .catch(function () { toast("plan_failed", "无法连接后端"); });
+      .catch(function () { toast("plan_failed", offlineHint()); });
   }
 
   function canvasPos(evt) {
@@ -639,7 +654,7 @@
       pathIndex = 0;
       if (res.data.msg) toast("plan_failed", res.data.msg);
       poll();
-    }).catch(function () { toast("plan_failed", "无法连接后端"); });
+    }).catch(function () { toast("plan_failed", offlineHint()); });
   };
 
   document.getElementById("btnStop").onclick = function () {
@@ -659,7 +674,7 @@
       fxUntil = 0;
       toast("plan_failed", "已复位：机器人回到起点，巡检点与进度已清空");
       poll();
-    }).catch(function () { toast("plan_failed", "无法连接后端"); });
+    }).catch(function () { toast("plan_failed", offlineHint()); });
   };
 
   document.getElementById("btnClear").onclick = function () {
